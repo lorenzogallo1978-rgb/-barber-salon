@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
@@ -42,8 +43,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,19 +55,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barber.salon.domain.model.Appointment
 import com.barber.salon.domain.model.AppointmentStatus
-import com.barber.salon.presentation.BookingViewModel
 import com.barber.salon.presentation.util.WhatsAppHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppointmentDetailScreen(
-    appointmentId: String,
-    viewModel: BookingViewModel,
-    onNavigateBack: () -> Unit
+    appointment: Appointment?,
+    onBackClick: () -> Unit,
+    onConfirmClick: () -> Unit,
+    onRejectClick: () -> Unit,
+    onCancelClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val appointments by viewModel.appointments.collectAsState()
-    val appointment = appointments.find { it.id == appointmentId }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -82,7 +80,7 @@ fun AppointmentDetailScreen(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onBackClick) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "رجوع"
@@ -103,19 +101,18 @@ fun AppointmentDetailScreen(
                     .background(MaterialTheme.colorScheme.background)
             ) {
                 if (appointment == null) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
                 } else {
                     AppointmentContent(
                         appointment = appointment,
-                        onConfirm = {
-                            viewModel.updateAppointmentStatus(appointment.id, AppointmentStatus.CONFIRMED)
-                        },
-                        onReject = {
-                            viewModel.updateAppointmentStatus(appointment.id, AppointmentStatus.REJECTED)
-                        },
+                        onConfirmClick = onConfirmClick,
+                        onRejectClick = onRejectClick,
+                        onCancelClick = onCancelClick,
                         onSendWhatsAppConfirmation = {
                             WhatsAppHelper.sendConfirmationMessage(
                                 context = context,
@@ -144,8 +141,9 @@ fun AppointmentDetailScreen(
 @Composable
 private fun AppointmentContent(
     appointment: Appointment,
-    onConfirm: () -> Unit,
-    onReject: () -> Unit,
+    onConfirmClick: () -> Unit,
+    onRejectClick: () -> Unit,
+    onCancelClick: () -> Unit,
     onSendWhatsAppConfirmation: () -> Unit,
     onSendWhatsAppRejection: () -> Unit
 ) {
@@ -184,8 +182,9 @@ private fun AppointmentContent(
                 DetailRow(icon = Icons.Default.CalendarToday, label = "تاريخ الموعد", value = appointment.date)
                 DetailRow(icon = Icons.Default.Schedule, label = "وقت الموعد", value = appointment.timeSlot)
 
-                if (!appointment.notes.isNullOrBlank()) {
-                    DetailRow(icon = Icons.Default.Notes, label = "ملاحظات العميل", value = appointment.notes ?: "")
+                val notes = appointment.notes
+                if (!notes.isNullOrBlank()) {
+                    DetailRow(icon = Icons.Default.Notes, label = "ملاحظات العميل", value = notes)
                 }
             }
         }
@@ -193,8 +192,9 @@ private fun AppointmentContent(
         // أزرار التحكم والإجراءات
         ActionButtonsSection(
             status = appointment.status,
-            onConfirm = onConfirm,
-            onReject = onReject,
+            onConfirmClick = onConfirmClick,
+            onRejectClick = onRejectClick,
+            onCancelClick = onCancelClick,
             onSendWhatsAppConfirmation = onSendWhatsAppConfirmation,
             onSendWhatsAppRejection = onSendWhatsAppRejection
         )
@@ -207,7 +207,7 @@ private fun StatusHeaderCard(status: AppointmentStatus) {
         AppointmentStatus.PENDING -> Triple("بانتظار موافقتك", Color(0xFFFFF7ED), Color(0xFFEA580C))
         AppointmentStatus.CONFIRMED -> Triple("موعد مؤكد", Color(0xFFECFDF5), Color(0xFF059669))
         AppointmentStatus.REJECTED -> Triple("موعد مرفوض", Color(0xFFFEF2F2), Color(0xFFDC2626))
-        AppointmentStatus.CANCELLED -> Triple("ملغي من العميل", Color(0xFFF1F5F9), Color(0xFF64748B))
+        AppointmentStatus.CANCELLED -> Triple("ملغي", Color(0xFFF1F5F9), Color(0xFF64748B))
         AppointmentStatus.BLOCKED -> Triple("وقت محجوب", Color(0xFFEDE9FE), Color(0xFF7C3AED))
     }
 
@@ -275,8 +275,9 @@ private fun DetailRow(
 @Composable
 private fun ActionButtonsSection(
     status: AppointmentStatus,
-    onConfirm: () -> Unit,
-    onReject: () -> Unit,
+    onConfirmClick: () -> Unit,
+    onRejectClick: () -> Unit,
+    onCancelClick: () -> Unit,
     onSendWhatsAppConfirmation: () -> Unit,
     onSendWhatsAppRejection: () -> Unit
 ) {
@@ -307,14 +308,14 @@ private fun ActionButtonsSection(
             )
         }
 
-        // أزرار القبول والرفض في حال كان الموعد معلقاً
+        // أزرار القبول والرفض للطلبات المعلقة
         if (status == AppointmentStatus.PENDING) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = onConfirm,
+                    onClick = onConfirmClick,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -327,7 +328,7 @@ private fun ActionButtonsSection(
                 }
 
                 OutlinedButton(
-                    onClick = onReject,
+                    onClick = onRejectClick,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -341,7 +342,23 @@ private fun ActionButtonsSection(
             }
         }
 
-        // إمكانية إرسال اعتذار عبر واتساب إذا تم الرفض
+        // زر إلغاء الموعد للمواعيد المؤكدة
+        if (status == AppointmentStatus.CONFIRMED) {
+            OutlinedButton(
+                onClick = onCancelClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626))
+            ) {
+                Icon(imageVector = Icons.Default.Delete, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("إلغاء هذا الموعد", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        // زر اعتذار واتساب في حال الرفض
         if (status == AppointmentStatus.REJECTED) {
             OutlinedButton(
                 onClick = onSendWhatsAppRejection,
