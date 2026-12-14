@@ -2,235 +2,147 @@ package com.barber.salon.presentation.booking
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.barber.salon.data.local.entity.AppointmentEntity
-import com.barber.salon.data.repository.AppointmentRepository
-import com.barber.salon.data.repository.SalonSettingsRepository
-import com.barber.salon.domain.model.BookingResult
-import com.barber.salon.domain.usecase.BlockSlotUseCase
-import com.barber.salon.domain.usecase.CancelAppointmentUseCase
-import com.barber.salon.domain.usecase.ConfirmAppointmentUseCase
-import com.barber.salon.domain.usecase.GenerateAvailableSlotsUseCase
-import com.barber.salon.domain.usecase.RejectAppointmentUseCase
-import com.barber.salon.domain.usecase.RequestBookingUseCase
-import com.barber.salon.domain.util.DateTimeUtils
+import com.barber.salon.domain.model.Appointment
+import com.barber.salon.domain.model.AppointmentStatus
+import com.barber.salon.domain.model.SalonSettings
+import com.barber.salon.domain.repository.AppointmentRepository
+import com.barber.salon.domain.repository.SalonSettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 class BookingViewModel(
     private val appointmentRepository: AppointmentRepository,
-    private val settingsRepository: SalonSettingsRepository,
-    private val generateSlotsUseCase: GenerateAvailableSlotsUseCase,
-    private val requestBookingUseCase: RequestBookingUseCase,
-    private val confirmAppointmentUseCase: ConfirmAppointmentUseCase,
-    private val rejectAppointmentUseCase: RejectAppointmentUseCase,
-    private val cancelAppointmentUseCase: CancelAppointmentUseCase,
-    private val blockSlotUseCase: BlockSlotUseCase
+    private val salonSettingsRepository: SalonSettingsRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(BookingUiState(selectedDate = DateTimeUtils.currentSalonDate()))
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+    private val _uiState = MutableStateFlow(BookingUiState())
     val uiState: StateFlow<BookingUiState> = _uiState.asStateFlow()
 
     init {
-        initializeData()
-        observeDashboardData()
+        loadSalonName()
+        onDateSelected(LocalDate.now())
     }
 
-    private fun initializeData() {
+    private fun loadSalonName() {
         viewModelScope.launch {
-            settingsRepository.initializeDefaultSettingsIfEmpty()
-            val settings = settingsRepository.getSettingsOnce()
-            _uiState.update { it.copy(settings = settings) }
-            refreshSlotsForDate(_uiState.value.selectedDate)
-        }
-    }
-
-    private fun observeDashboardData() {
-        val today = DateTimeUtils.currentSalonDate()
-
-        // مراقبة الطلبات قيد الانتظار
-        viewModelScope.launch {
-            appointmentRepository.getPendingAppointments().collect { pendingList ->
-                _uiState.update { it.copy(pendingAppointments = pendingList) }
-            }
-        }
-
-        // مراقبة مواعيد اليوم
-        viewModelScope.launch {
-            appointmentRepository.getAppointmentsForDate(today).collect { todayList ->
-                _uiState.update { it.copy(todayAppointments = todayList) }
-            }
-        }
-
-        // مراقبة المواعيد القادمة
-        viewModelScope.launch {
-            appointmentRepository.getUpcomingAppointments(today.plusDays(1)).collect { upcomingList ->
-                _uiState.update { it.copy(upcomingAppointments = upcomingList) }
+            try {
+                val settings = salonSettingsRepository.getSettingsOnce()
+                _uiState.update { it.copy(salonName = settings.salonName) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "تعذر تحميل إعدادات الصالون") }
             }
         }
     }
 
     fun onDateSelected(date: LocalDate) {
-        _uiState.update { it.copy(selectedDate = date) }
-        refreshSlotsForDate(date)
-    }
-
-    fun refreshSlotsForDate(date: LocalDate) {
-        viewModelScope.launch {
-            val settings = _uiState.value.settings ?: settingsRepository.getSettingsOnce()
-            val existingAppointments = appointmentRepository.getAppointmentsForDate(date).firstOrNull() ?: emptyList()
-            val blockedSlots = appointmentRepository.getBlockedSlotsForDate(date).firstOrNull() ?: emptyList()
-
-            val generatedSlots = generateSlotsUseCase(
-                date = date,
-                settings = settings,
-                existingAppointments = existingAppointments,
-                blockedSlots = blockedSlots
+        _uiState.update {
+            it.copy(
+                selectedDate = date,
+                isLoading = true,
+                errorMessage = null,
+                successMessage = null,
+                isBookingSuccess = false
             )
-
-            _uiState.update { it.copy(availableSlots = generatedSlots) }
         }
-    }
-
-    fun submitBookingRequest(
-        customerName: String,
-        customerPhone: String,
-        date: LocalDate,
-        startTime: LocalTime,
-        notes: String? = null,
-        onSuccess: () -> Unit
-    ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            val settings = _uiState.value.settings ?: settingsRepository.getSettingsOnce()
+            try {
+                val settings = salonSettingsRepository.getSettingsOnce()
+                val dateString = date.format(dateFormatter)
 
-            when (val result = requestBookingUseCase(
-                customerName = customerName,
-                customerPhone = customerPhone,
-                date = date,
-                startTime = startTime,
-                settings = settings,
-                notes = notes
-            )) {
-                is BookingResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            userMessage = "تم إرسال طلب الحجز بنجاح! بانتظار تأكيد صاحب الصالون."
-                        )
+                val isHoliday = settings.holidays.contains(dateString)
+                val isWorkingDay = settings.workingDays.isEmpty() ||
+                    settings.workingDays.contains(date.dayOfWeek.value)
+
+                if (isHoliday || !isWorkingDay) {
+                    _uiState.update { it.copy(isLoading = false, availableSlots = emptyList()) }
+                    return@launch
+                }
+
+                val takenSlots = appointmentRepository
+                    .getAppointmentsForDate(dateString)
+                    .first()
+                    .filter { appointment ->
+                        appointment.status == AppointmentStatus.PENDING ||
+                            appointment.status == AppointmentStatus.CONFIRMED ||
+                            appointment.status == AppointmentStatus.BLOCKED
                     }
-                    refreshSlotsForDate(date)
-                    onSuccess()
+                    .map { it.timeSlot }
+                    .toSet()
+
+                val allSlots = generateSlots(settings)
+                val filteredByTime = if (date.isEqual(LocalDate.now())) {
+                    val now = LocalTime.now()
+                    allSlots.filter { slot ->
+                        LocalTime.parse(slot, timeFormatter).isAfter(now)
+                    }
+                } else {
+                    allSlots
                 }
-                is BookingResult.SlotAlreadyBooked -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                    refreshSlotsForDate(date)
-                }
-                is BookingResult.OutsideWorkingHours -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                is BookingResult.SlotInThePast -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                is BookingResult.SalonClosed -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                is BookingResult.NetworkOrServerError -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
+
+                val availableSlots = filteredByTime.filter { it !in takenSlots }
+                _uiState.update { it.copy(isLoading = false, availableSlots = availableSlots) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = "تعذر تحميل المواعيد المتاحة")
                 }
             }
         }
     }
 
-    fun confirmAppointment(appointment: AppointmentEntity) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = confirmAppointmentUseCase(appointment)) {
-                is BookingResult.Success -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, userMessage = "تم تأكيد الموعد بنجاح.")
-                    }
-                    refreshSlotsForDate(appointment.date)
-                }
-                is BookingResult.NetworkOrServerError -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                else -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = "تعذر تأكيد الموعد") }
-                }
-            }
+    private fun generateSlots(settings: SalonSettings): List<String> {
+        val openTime = LocalTime.parse(settings.openTime, timeFormatter)
+        val closeTime = LocalTime.parse(settings.closeTime, timeFormatter)
+        val stepMinutes = settings.slotDurationMinutes.toLong().coerceAtLeast(1)
+        val slots = mutableListOf<String>()
+        var currentTime = openTime
+        while (currentTime.isBefore(closeTime)) {
+            slots.add(currentTime.format(timeFormatter))
+            currentTime = currentTime.plusMinutes(stepMinutes)
         }
+        return slots
     }
 
-    fun rejectAppointment(appointment: AppointmentEntity, reason: String? = null) {
+    fun submitBooking(clientName: String, clientPhone: String, timeSlot: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = rejectAppointmentUseCase(appointment, reason)) {
-                is BookingResult.Success -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, userMessage = "تم رفض الموعد وتحرير الفترة لزبائن آخرين.")
-                    }
-                    refreshSlotsForDate(appointment.date)
-                }
-                is BookingResult.NetworkOrServerError -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                else -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = "تعذر رفض الموعد") }
-                }
-            }
-        }
-    }
-
-    fun cancelAppointment(appointment: AppointmentEntity, reason: String? = null) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = cancelAppointmentUseCase(appointment, reason)) {
-                is BookingResult.Success -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, userMessage = "تم إلغاء الموعد وتحرير الفترة للزبائن.")
-                    }
-                    refreshSlotsForDate(appointment.date)
-                }
-                is BookingResult.NetworkOrServerError -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                else -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = "تعذر إلغاء الموعد") }
-                }
-            }
-        }
-    }
-
-    fun blockSlot(date: LocalDate, startTime: LocalTime, endTime: LocalTime, reason: String) {
-        viewModelScope.launch {
-            blockSlotUseCase.blockSingleSlot(date, startTime, endTime, reason)
-            refreshSlotsForDate(date)
-            _uiState.update { it.copy(userMessage = "تم حجب الموعد بنجاح") }
-        }
-    }
-
-    fun blockFullDay(date: LocalDate, reason: String) {
-        viewModelScope.launch {
-            val settings = _uiState.value.settings ?: settingsRepository.getSettingsOnce()
-            blockSlotUseCase.blockEntireDay(
-                date = date,
-                openingTime = settings.openingTime,
-                closingTime = settings.closingTime,
-                reason = reason,
-                slotDurationMinutes = settings.slotDurationMinutes
+            _uiState.update { it.copy(isBookingSubmitting = true, errorMessage = null) }
+            val result = appointmentRepository.createAppointment(
+                Appointment(
+                    clientName = clientName.trim(),
+                    clientPhone = clientPhone.trim(),
+                    date = _uiState.value.selectedDate.format(dateFormatter),
+                    timeSlot = timeSlot,
+                    status = AppointmentStatus.PENDING
+                )
             )
-            refreshSlotsForDate(date)
-            _uiState.update { it.copy(userMessage = "تم حجب اليوم بالكامل بنجاح") }
+            _uiState.update { current ->
+                if (result.isSuccess) {
+                    current.copy(
+                        isBookingSubmitting = false,
+                        isBookingSuccess = true,
+                        successMessage = "تم استلام طلب الحجز بنجاح، وهو الآن بانتظار تأكيد صاحب الصالون",
+                        availableSlots = current.availableSlots - timeSlot
+                    )
+                } else {
+                    current.copy(
+                        isBookingSubmitting = false,
+                        errorMessage = result.exceptionOrNull()?.message ?: "تعذر إنشاء طلب الحجز"
+                    )
+                }
+            }
         }
     }
 
     fun clearMessages() {
-        _uiState.update { it.copy(userMessage = null, errorMessage = null) }
+        _uiState.update { it.copy(errorMessage = null, successMessage = null) }
     }
 }
