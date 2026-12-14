@@ -19,4 +19,12 @@ class SalonSettingsRepositoryImpl(
         settingsState.value = settings
         return Result.success(Unit)
     }
+
+    override suspend fun initializeDefaultSettingsIfEmpty(): Result<Unit> {
+        return Result.success(Unit)
+    }
+
+    override suspend fun getSettingsOnce(): SalonSettings {
+        return settingsState.value
+    }
 }
