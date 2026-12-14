@@ -1,9 +1,7 @@
 package com.barber.salon
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -15,13 +13,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.barber.salon.data.repository.AppointmentRepositoryImpl
-import com.barber.salon.data.repository.SalonSettingsRepositoryImpl
+import com.barber.salon.di.ServiceLocator
 import com.barber.salon.presentation.navigation.Screen
 import com.barber.salon.presentation.owner.OwnerUiEvent
 import com.barber.salon.presentation.owner.OwnerViewModel
@@ -36,8 +32,12 @@ import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
 
-    private val appointmentRepository by lazy { AppointmentRepositoryImpl() }
-    private val salonSettingsRepository by lazy { SalonSettingsRepositoryImpl() }
+    private val appointmentRepository by lazy {
+        ServiceLocator.provideAppointmentRepository(applicationContext)
+    }
+    private val salonSettingsRepository by lazy {
+        ServiceLocator.provideSalonSettingsRepository(applicationContext)
+    }
 
     private val ownerViewModel: OwnerViewModel by viewModels {
         OwnerViewModelFactory(appointmentRepository, salonSettingsRepository)
@@ -82,7 +82,7 @@ fun MainAppScreen(
             when (event) {
                 is OwnerUiEvent.ShareBookingLink -> onShareLink(event.url)
                 is OwnerUiEvent.NavigateToDetail -> navController.navigate(Screen.AppointmentDetail.createRoute(event.appointmentId))
-                is OwnerUiEvent.ShowSnackbar -> { /* Handled in screens */ }
+                is OwnerUiEvent.ShowSnackbar -> { /* تظهر التنبيهات في الشاشات المعنية */ }
             }
         }
     }
