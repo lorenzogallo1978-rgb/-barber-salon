@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">صالون صلاح</string>
+    <string name="welcome_title">صالون صلاح للحلاقة الرجالية</string>
+    <string name="system_status">النظام يعمل بنجاح - المرحلة 0 مكتملة</string>
+    <string name="working_hours_info">أوقات العمل الافتراضية: 10:00 ص - 10:00 م</string>
+</resources>
