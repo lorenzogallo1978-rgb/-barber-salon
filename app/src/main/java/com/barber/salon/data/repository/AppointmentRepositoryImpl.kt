@@ -4,7 +4,6 @@ import com.barber.salon.data.local.dao.AppointmentDao
 import com.barber.salon.data.local.dao.BlockedSlotDao
 import com.barber.salon.domain.model.Appointment
 import com.barber.salon.domain.model.AppointmentStatus
-import com.barber.salon.domain.repository.AppointmentRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
