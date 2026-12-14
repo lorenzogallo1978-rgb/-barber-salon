@@ -1,4 +1,4 @@
-package com.barber.salon.presentation
+package com.barber.salon.presentation.booking
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,10 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 class BookingViewModel(
     val appointmentRepository: AppointmentRepository,
@@ -32,27 +30,6 @@ class BookingViewModel(
     val cancelAppointmentUseCase: CancelAppointmentUseCase? = null,
     val blockSlotUseCase: BlockSlotUseCase? = null
 ) : ViewModel() {
-
-    // مُنشئ إضافي لدعم أسماء البارامترات البديلة
-    constructor(
-        appointmentRepository: AppointmentRepository,
-        settingsRepository: SalonSettingsRepository,
-        generateSlotsUseCase: GenerateAvailableSlotsUseCase,
-        requestBookingUseCase: RequestBookingUseCase,
-        confirmAppointmentUseCase: ConfirmAppointmentUseCase,
-        rejectAppointmentUseCase: RejectAppointmentUseCase,
-        cancelAppointmentUseCase: CancelAppointmentUseCase,
-        blockSlotUseCase: BlockSlotUseCase
-    ) : this(
-        appointmentRepository = appointmentRepository,
-        salonSettingsRepository = settingsRepository,
-        generateAvailableSlotsUseCase = generateSlotsUseCase,
-        requestBookingUseCase = requestBookingUseCase,
-        confirmAppointmentUseCase = confirmAppointmentUseCase,
-        rejectAppointmentUseCase = rejectAppointmentUseCase,
-        cancelAppointmentUseCase = cancelAppointmentUseCase,
-        blockSlotUseCase = blockSlotUseCase
-    )
 
     private val _availableSlots = MutableStateFlow<List<String>>(emptyList())
     val availableSlots: StateFlow<List<String>> = _availableSlots.asStateFlow()
@@ -112,8 +89,11 @@ class BookingViewModel(
                 status = AppointmentStatus.PENDING,
                 notes = notes
             )
-            val result = requestBookingUseCase?.invoke(appointment)
-                ?: appointmentRepository.createAppointment(appointment)
+            val result = if (requestBookingUseCase != null) {
+                requestBookingUseCase.invoke(appointment)
+            } else {
+                appointmentRepository.createAppointment(appointment)
+            }
 
             _isLoading.value = false
             result.fold(
