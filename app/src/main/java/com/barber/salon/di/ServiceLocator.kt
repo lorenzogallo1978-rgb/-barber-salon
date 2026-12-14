@@ -51,7 +51,10 @@ object ServiceLocator {
         provideGenerateAvailableSlotsUseCase(null)
 
     fun provideRequestBookingUseCase(context: Context? = null): RequestBookingUseCase {
-        return RequestBookingUseCase(provideAppointmentRepository(context))
+        return RequestBookingUseCase(
+            appointmentRepository = provideAppointmentRepository(context),
+            salonSettingsRepository = provideSalonSettingsRepository(context)
+        )
     }
 
     fun provideRequestBookingUseCase(): RequestBookingUseCase =
