@@ -33,26 +33,6 @@ class BookingViewModel(
     val blockSlotUseCase: BlockSlotUseCase? = null
 ) : ViewModel() {
 
-    constructor(
-        appointmentRepository: AppointmentRepository,
-        settingsRepository: SalonSettingsRepository,
-        generateSlotsUseCase: GenerateAvailableSlotsUseCase,
-        requestBookingUseCase: RequestBookingUseCase,
-        confirmAppointmentUseCase: ConfirmAppointmentUseCase,
-        rejectAppointmentUseCase: RejectAppointmentUseCase,
-        cancelAppointmentUseCase: CancelAppointmentUseCase,
-        blockSlotUseCase: BlockSlotUseCase
-    ) : this(
-        appointmentRepository = appointmentRepository,
-        salonSettingsRepository = settingsRepository,
-        generateAvailableSlotsUseCase = generateSlotsUseCase,
-        requestBookingUseCase = requestBookingUseCase,
-        confirmAppointmentUseCase = confirmAppointmentUseCase,
-        rejectAppointmentUseCase = rejectAppointmentUseCase,
-        cancelAppointmentUseCase = cancelAppointmentUseCase,
-        blockSlotUseCase = blockSlotUseCase
-    )
-
     private val _availableSlots = MutableStateFlow<List<String>>(emptyList())
     val availableSlots: StateFlow<List<String>> = _availableSlots.asStateFlow()
 
