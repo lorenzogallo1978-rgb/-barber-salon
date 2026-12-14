@@ -2,7 +2,6 @@ package com.barber.salon.data.repository
 
 import com.barber.salon.data.local.dao.SalonSettingsDao
 import com.barber.salon.domain.model.SalonSettings
-import com.barber.salon.domain.repository.SalonSettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
