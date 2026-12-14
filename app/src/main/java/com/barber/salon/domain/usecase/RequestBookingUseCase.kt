@@ -9,53 +9,56 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 class RequestBookingUseCase(
-    private val appointmentRepository: AppointmentRepository,
-    private val salonSettingsRepository: SalonSettingsRepository
+    val appointmentRepository: AppointmentRepository,
+    val salonSettingsRepository: SalonSettingsRepository? = null
 ) {
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+    suspend operator fun invoke(appointment: Appointment): Result<String> {
+        val validated = appointment.copy(
+            status = AppointmentStatus.PENDING,
+            createdAt = if (appointment.createdAt == 0L) System.currentTimeMillis() else appointment.createdAt
+        )
+        return appointmentRepository.createAppointment(validated)
+    }
+
     suspend operator fun invoke(
         clientName: String,
         clientPhone: String,
+        date: String,
+        timeSlot: String,
+        notes: String? = null
+    ): Result<String> {
+        val appointment = Appointment(
+            clientName = clientName,
+            clientPhone = clientPhone,
+            date = date,
+            timeSlot = timeSlot,
+            status = AppointmentStatus.PENDING,
+            notes = notes,
+            createdAt = System.currentTimeMillis()
+        )
+        return appointmentRepository.createAppointment(appointment)
+    }
+
+    suspend operator fun invoke(
+        customerName: String,
+        customerPhone: String,
         date: LocalDate,
-        timeSlot: String
-    ): Result<Unit> {
-        return try {
-            if (clientName.trim().length < 2) {
-                return Result.failure(IllegalArgumentException("يرجى إدخال الاسم الكامل"))
-            }
-
-            val digitsOnly = clientPhone.filter { it.isDigit() }
-            if (digitsOnly.length < 7 || digitsOnly.length > 15) {
-                return Result.failure(IllegalArgumentException("رقم الهاتف غير صالح"))
-            }
-
-            val settings = salonSettingsRepository.getSettingsOnce()
-            val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-            val dateString = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-
-            if (settings.holidays.contains(dateString)) {
-                return Result.failure(IllegalArgumentException("الصالون مغلق في هذا اليوم"))
-            }
-
-            val slotTime = LocalTime.parse(timeSlot, timeFormatter)
-            val openTime = LocalTime.parse(settings.openTime, timeFormatter)
-            val closeTime = LocalTime.parse(settings.closeTime, timeFormatter)
-            val lastStartTime = closeTime.minusMinutes(settings.slotDurationMinutes.toLong())
-
-            if (slotTime.isBefore(openTime) || slotTime.isAfter(lastStartTime)) {
-                return Result.failure(IllegalArgumentException("الموعد المطلوب خارج ساعات العمل"))
-            }
-
-            appointmentRepository.createAppointment(
-                Appointment(
-                    clientName = clientName.trim(),
-                    clientPhone = clientPhone.trim(),
-                    date = dateString,
-                    timeSlot = timeSlot,
-                    status = AppointmentStatus.PENDING
-                )
-            ).map { }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        startTime: LocalTime,
+        notes: String? = null,
+        barberId: String = "default"
+    ): Result<String> {
+        val appointment = Appointment(
+            clientName = customerName,
+            clientPhone = customerPhone,
+            date = date.format(dateFormatter),
+            timeSlot = startTime.format(timeFormatter),
+            status = AppointmentStatus.PENDING,
+            notes = notes,
+            createdAt = System.currentTimeMillis()
+        )
+        return appointmentRepository.createAppointment(appointment)
     }
 }
