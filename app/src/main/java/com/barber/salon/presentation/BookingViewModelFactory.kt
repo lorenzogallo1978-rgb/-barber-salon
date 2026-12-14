@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.barber.salon.di.ServiceLocator
+import com.barber.salon.presentation.booking.BookingViewModel
 
 class BookingViewModelFactory(
     private val context: Context? = null
