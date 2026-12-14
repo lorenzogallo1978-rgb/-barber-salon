@@ -2,11 +2,11 @@ package com.barber.salon.presentation.owner
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barber.salon.data.repository.AppointmentRepository
+import com.barber.salon.data.repository.SalonSettingsRepository
 import com.barber.salon.domain.model.Appointment
 import com.barber.salon.domain.model.AppointmentStatus
 import com.barber.salon.domain.model.SalonSettings
-import com.barber.salon.domain.repository.AppointmentRepository
-import com.barber.salon.domain.repository.SalonSettingsRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
