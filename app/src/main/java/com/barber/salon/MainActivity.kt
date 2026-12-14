@@ -1,183 +1,183 @@
 package com.barber.salon
 
-import android.Manifest
-import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import com.barber.salon.domain.model.AppointmentStatus
-import com.barber.salon.presentation.BookingViewModel
+import com.barber.salon.di.ServiceLocator
 import com.barber.salon.presentation.navigation.Screen
+import com.barber.salon.presentation.owner.OwnerUiEvent
+import com.barber.salon.presentation.owner.OwnerViewModel
+import com.barber.salon.presentation.owner.OwnerViewModelFactory
+import com.barber.salon.presentation.owner.components.OwnerBottomBar
 import com.barber.salon.presentation.owner.dashboard.DashboardScreen
 import com.barber.salon.presentation.owner.detail.AppointmentDetailScreen
 import com.barber.salon.presentation.owner.pending.PendingRequestsScreen
 import com.barber.salon.presentation.owner.settings.ScheduleSettingsScreen
-import com.barber.salon.presentation.owner.share.ShareLinkScreen
-import com.barber.salon.presentation.theme.BarberTheme
-import com.barber.salon.presentation.util.NotificationHelper
+import com.barber.salon.ui.theme.BarberSalonTheme
+import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
 
-    private val bookingViewModel: BookingViewModel by viewModels()
+    private val appointmentRepository by lazy {
+        ServiceLocator.provideAppointmentRepository(applicationContext)
+    }
+    private val salonSettingsRepository by lazy {
+        ServiceLocator.provideSalonSettingsRepository(applicationContext)
+    }
+
+    private val ownerViewModel: OwnerViewModel by viewModels {
+        OwnerViewModelFactory(appointmentRepository, salonSettingsRepository)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-
-        // إنشاء قناة الإشعارات لتكون جاهزة فور تشغيل التطبيق
-        NotificationHelper.createNotificationChannel(this)
-
         setContent {
-            BarberTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    BarberApp(viewModel = bookingViewModel)
-                }
+            BarberSalonTheme {
+                MainAppScreen(
+                    viewModel = ownerViewModel,
+                    onShareLink = { url ->
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, "رابط حجز المواعيد في صالون الحلاقة:\n$url")
+                            type = "text/plain"
+                        }
+                        val shareIntent = Intent.createChooser(sendIntent, "مشاركة رابط الحجز")
+                        startActivity(shareIntent)
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-fun BarberApp(viewModel: BookingViewModel) {
-    val context = LocalContext.current
+fun MainAppScreen(
+    viewModel: OwnerViewModel,
+    onShareLink: (String) -> Unit
+) {
     val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
 
-    // طلب إذن الإشعارات تلقائياً على نظام Android 13 فما فوق
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val permissionLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-            onResult = { /* الإذن مُنح أو رُفض */ }
-        )
-        LaunchedEffect(Unit) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    val dashboardState by viewModel.dashboardState.collectAsState()
+    val pendingState by viewModel.pendingState.collectAsState()
+    val scheduleState by viewModel.scheduleState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.uiEvents.collectLatest { event ->
+            when (event) {
+                is OwnerUiEvent.ShareBookingLink -> onShareLink(event.url)
+                is OwnerUiEvent.NavigateToDetail -> navController.navigate(Screen.AppointmentDetail.createRoute(event.appointmentId))
+                is OwnerUiEvent.ShowSnackbar -> { /* تظهر التنبيهات في الشاشات المعنية */ }
+            }
         }
     }
 
-    // مراقبة الحجوزات المعلقة الجديدة لتنبيه الحلاق بإشعار فوري
-    val pendingAppointments by viewModel.pendingAppointments.collectAsState()
-    var notifiedIds by remember { mutableStateOf(setOf<String>()) }
+    val isTopLevelDestination = currentRoute in listOf(
+        Screen.Dashboard.route,
+        Screen.PendingRequests.route,
+        Screen.ScheduleSettings.route
+    )
 
-    LaunchedEffect(pendingAppointments) {
-        val unnotified = pendingAppointments.filter { it.id !in notifiedIds }
-        if (unnotified.isNotEmpty()) {
-            unnotified.forEach { appointment ->
-                NotificationHelper.showNewBookingNotification(
-                    context = context,
-                    notificationId = appointment.id.hashCode(),
-                    clientName = appointment.clientName,
-                    date = appointment.date,
-                    timeSlot = appointment.timeSlot
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = {
+            if (isTopLevelDestination) {
+                OwnerBottomBar(
+                    currentRoute = currentRoute,
+                    pendingCount = pendingState.pendingAppointments.size,
+                    onNavigateToRoute = { route ->
+                        navController.navigate(route) {
+                            popUpTo(Screen.Dashboard.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
-            notifiedIds = notifiedIds + unnotified.map { it.id }.toSet()
         }
-    }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Screen.Dashboard.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Screen.Dashboard.route) {
+                DashboardScreen(
+                    state = dashboardState,
+                    onDateChange = { viewModel.onDateSelected(it) },
+                    onAppointmentClick = { appointmentId ->
+                        navController.navigate(Screen.AppointmentDetail.createRoute(appointmentId))
+                    },
+                    onConfirmAppointment = { viewModel.confirmAppointment(it) },
+                    onRejectAppointment = { viewModel.rejectAppointment(it) },
+                    onCancelAppointment = { viewModel.cancelAppointment(it) },
+                    onShareLinkClick = { viewModel.shareBookingLink() },
+                    onClearMessages = { viewModel.clearMessages() }
+                )
+            }
 
-    NavHost(
-        navController = navController,
-        startDestination = Screen.Dashboard.route
-    ) {
-        // شاشة لوحة التحكم الرئيسية
-        composable(route = Screen.Dashboard.route) {
-            DashboardScreen(
-                viewModel = viewModel,
-                onNavigateToPending = {
-                    navController.navigate(Screen.PendingRequests.route)
-                },
-                onNavigateToSettings = {
-                    navController.navigate(Screen.ScheduleSettings.route)
-                },
-                onNavigateToShare = {
-                    navController.navigate(Screen.ShareLink.route)
-                },
-                onNavigateToDetail = { appointmentId ->
-                    navController.navigate(Screen.AppointmentDetail.createRoute(appointmentId))
-                }
-            )
-        }
+            composable(Screen.PendingRequests.route) {
+                PendingRequestsScreen(
+                    state = pendingState,
+                    onAppointmentClick = { appointmentId ->
+                        navController.navigate(Screen.AppointmentDetail.createRoute(appointmentId))
+                    },
+                    onConfirmAppointment = { viewModel.confirmAppointment(it) },
+                    onRejectAppointment = { viewModel.rejectAppointment(it) },
+                    onClearMessages = { viewModel.clearMessages() }
+                )
+            }
 
-        // شاشة الطلبات المعلقة
-        composable(route = Screen.PendingRequests.route) {
-            PendingRequestsScreen(
-                viewModel = viewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onNavigateToDetail = { appointmentId ->
-                    navController.navigate(Screen.AppointmentDetail.createRoute(appointmentId))
-                }
-            )
-        }
+            composable(Screen.ScheduleSettings.route) {
+                ScheduleSettingsScreen(
+                    state = scheduleState,
+                    onToggleDayClosure = { date, isClosed ->
+                        viewModel.toggleDayClosure(date, isClosed)
+                    },
+                    onBlockSlot = { date, slot, reason ->
+                        viewModel.blockSlot(date, slot, reason)
+                    },
+                    onClearMessages = { viewModel.clearMessages() }
+                )
+            }
 
-        // شاشة تفاصيل الموعد وإرسال رسالة واتساب
-        composable(
-            route = Screen.AppointmentDetail.route,
-            arguments = listOf(
-                navArgument("appointmentId") { type = NavType.StringType }
-            )
-        ) { backStackEntry ->
-            val appointmentId = backStackEntry.arguments?.getString("appointmentId") ?: ""
-            val appointments by viewModel.appointments.collectAsState()
-            val appointment = appointments.find { it.id == appointmentId }
+            composable(Screen.AppointmentDetail.route) { backStackEntry ->
+                val appointmentId = backStackEntry.arguments?.getString("appointmentId")
+                val appointment = dashboardState.appointmentsForSelectedDate.find { it.id == appointmentId }
+                    ?: pendingState.pendingAppointments.find { it.id == appointmentId }
 
-            AppointmentDetailScreen(
-                appointment = appointment,
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onConfirmClick = {
-                    viewModel.updateAppointmentStatus(appointmentId, AppointmentStatus.CONFIRMED)
-                },
-                onRejectClick = {
-                    viewModel.updateAppointmentStatus(appointmentId, AppointmentStatus.REJECTED)
-                },
-                onCancelClick = {
-                    viewModel.updateAppointmentStatus(appointmentId, AppointmentStatus.CANCELLED)
-                }
-            )
-        }
-
-        // شاشة إعدادات أوقات العمل
-        composable(route = Screen.ScheduleSettings.route) {
-            ScheduleSettingsScreen(
-                viewModel = viewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        // شاشة مشاركة رابط الحجز
-        composable(route = Screen.ShareLink.route) {
-            ShareLinkScreen(
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
-            )
+                AppointmentDetailScreen(
+                    appointment = appointment,
+                    onBackClick = { navController.popBackStack() },
+                    onConfirmClick = {
+                        appointmentId?.let { viewModel.confirmAppointment(it) }
+                        navController.popBackStack()
+                    },
+                    onRejectClick = {
+                        appointmentId?.let { viewModel.rejectAppointment(it) }
+                        navController.popBackStack()
+                    },
+                    onCancelClick = {
+                        appointmentId?.let { viewModel.cancelAppointment(it) }
+                        navController.popBackStack()
+                    }
+                )
+            }
         }
     }
 }
