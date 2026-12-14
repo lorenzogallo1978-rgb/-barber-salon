@@ -1,4 +1,4 @@
-package com.barber.salon.presentation.detail
+package com.barber.salon.presentation.owner.detail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +42,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -57,21 +56,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barber.salon.domain.model.Appointment
 import com.barber.salon.domain.model.AppointmentStatus
+import com.barber.salon.presentation.BookingViewModel
 import com.barber.salon.presentation.util.WhatsAppHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppointmentDetailScreen(
     appointmentId: String,
-    viewModel: AppointmentDetailViewModel,
+    viewModel: BookingViewModel,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
-
-    LaunchedEffect(appointmentId) {
-        viewModel.loadAppointment(appointmentId)
-    }
+    val appointments by viewModel.appointments.collectAsState()
+    val appointment = appointments.find { it.id == appointmentId }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -105,50 +102,39 @@ fun AppointmentDetailScreen(
                     .padding(paddingValues)
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                when (val state = uiState) {
-                    is AppointmentDetailUiState.Loading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    is AppointmentDetailUiState.Error -> {
-                        Text(
-                            text = state.message,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(16.dp)
-                        )
-                    }
-
-                    is AppointmentDetailUiState.Success -> {
-                        val appointment = state.appointment
-                        AppointmentContent(
-                            appointment = appointment,
-                            onConfirm = { viewModel.updateStatus(appointment.id, AppointmentStatus.CONFIRMED) },
-                            onReject = { viewModel.updateStatus(appointment.id, AppointmentStatus.REJECTED) },
-                            onSendWhatsAppConfirmation = {
-                                WhatsAppHelper.sendConfirmationMessage(
-                                    context = context,
-                                    clientName = appointment.clientName,
-                                    clientPhone = appointment.clientPhone,
-                                    date = appointment.date,
-                                    timeSlot = appointment.timeSlot
-                                )
-                            },
-                            onSendWhatsAppRejection = {
-                                WhatsAppHelper.sendRejectionMessage(
-                                    context = context,
-                                    clientName = appointment.clientName,
-                                    clientPhone = appointment.clientPhone,
-                                    date = appointment.date,
-                                    timeSlot = appointment.timeSlot
-                                )
-                            }
-                        )
-                    }
+                if (appointment == null) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    AppointmentContent(
+                        appointment = appointment,
+                        onConfirm = {
+                            viewModel.updateAppointmentStatus(appointment.id, AppointmentStatus.CONFIRMED)
+                        },
+                        onReject = {
+                            viewModel.updateAppointmentStatus(appointment.id, AppointmentStatus.REJECTED)
+                        },
+                        onSendWhatsAppConfirmation = {
+                            WhatsAppHelper.sendConfirmationMessage(
+                                context = context,
+                                clientName = appointment.clientName,
+                                clientPhone = appointment.clientPhone,
+                                date = appointment.date,
+                                timeSlot = appointment.timeSlot
+                            )
+                        },
+                        onSendWhatsAppRejection = {
+                            WhatsAppHelper.sendRejectionMessage(
+                                context = context,
+                                clientName = appointment.clientName,
+                                clientPhone = appointment.clientPhone,
+                                date = appointment.date,
+                                timeSlot = appointment.timeSlot
+                            )
+                        }
+                    )
                 }
             }
         }
@@ -198,8 +184,8 @@ private fun AppointmentContent(
                 DetailRow(icon = Icons.Default.CalendarToday, label = "تاريخ الموعد", value = appointment.date)
                 DetailRow(icon = Icons.Default.Schedule, label = "وقت الموعد", value = appointment.timeSlot)
 
-                if (appointment.notes.isNotBlank()) {
-                    DetailRow(icon = Icons.Default.Notes, label = "ملاحظات العميل", value = appointment.notes)
+                if (!appointment.notes.isNullOrBlank()) {
+                    DetailRow(icon = Icons.Default.Notes, label = "ملاحظات العميل", value = appointment.notes ?: "")
                 }
             }
         }
