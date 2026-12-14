@@ -2,8 +2,8 @@ package com.barber.salon.presentation.owner
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.barber.salon.domain.repository.AppointmentRepository
-import com.barber.salon.domain.repository.SalonSettingsRepository
+import com.barber.salon.data.repository.AppointmentRepository
+import com.barber.salon.data.repository.SalonSettingsRepository
 
 class OwnerViewModelFactory(
     private val appointmentRepository: AppointmentRepository,
