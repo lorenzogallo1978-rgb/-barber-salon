@@ -1,4 +1,4 @@
-package com.barber.salon.presentation
+package com.barber.salon.presentation.booking
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
