@@ -1,7 +1,7 @@
 package com.barber.salon.domain.model
 
 data class SalonSettings(
-    val salonName: String = "صالون صلاج",
+    val salonName: String = "صالون صلاح الراقي",
     val openTime: String = "10:00",
     val closeTime: String = "22:00",
     val slotDurationMinutes: Int = 30,
