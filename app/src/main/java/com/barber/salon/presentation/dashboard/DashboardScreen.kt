@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.barber.salon.domain.model.Appointment
 import com.barber.salon.domain.model.AppointmentStatus
 import com.barber.salon.presentation.dashboard.components.AppointmentCard
@@ -120,7 +119,6 @@ fun DashboardScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // شريط مشاركة رابط الحجز
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -165,7 +163,6 @@ fun DashboardScreen(
                     }
                 }
 
-                // بطاقات الإحصائيات السريعة
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -199,7 +196,6 @@ fun DashboardScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // التبويبات بين مواعيد اليوم والمواعيد القادمة
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surface
@@ -226,7 +222,6 @@ fun DashboardScreen(
                     )
                 }
 
-                // حالة التحميل
                 if (uiState.isLoading) {
                     Box(
                         modifier = Modifier
@@ -237,7 +232,6 @@ fun DashboardScreen(
                         CircularProgressIndicator()
                     }
                 } else if (displayAppointments.isEmpty()) {
-                    // حالة القائمة الفارغة
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -260,7 +254,6 @@ fun DashboardScreen(
                         }
                     }
                 } else {
-                    // قائمة المواعيد
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
