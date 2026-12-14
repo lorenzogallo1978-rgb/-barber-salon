@@ -2,195 +2,190 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>صالون الحلاقة | حجز موعد</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محل صلاح العبدالله للحلاقة | حجز موعد</title>
+    <!-- خط كايرو العربي الفاخر -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- مكتبة Tailwind CSS للتصميم العصري -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            gold: '#D4AF37',
-                            dark: '#0F172A',
-                            surface: '#1E293B',
-                            light: '#F8FAFC',
-                            muted: '#94A3B8',
-                            danger: '#EF4444',
-                            success: '#22C55E'
-                        }
-                    },
-                    fontFamily: {
-                        cairo: ['Cairo', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
     <link rel="stylesheet" href="styles.css">
 </head>
-<body class="bg-brand-dark text-brand-light font-cairo min-h-screen flex flex-col justify-between selection:bg-brand-gold selection:text-brand-dark">
+<body class="bg-slate-50 text-slate-800 font-['Cairo'] min-h-screen flex flex-col justify-between">
 
-    <header class="bg-brand-surface border-b border-slate-700/60 sticky top-0 z-40 backdrop-blur-md bg-opacity-95">
-        <div class="max-w-md mx-auto px-5 py-4 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-brand-gold/10 border border-brand-gold/30 flex items-center justify-center text-brand-gold font-bold text-xl">
+    <!-- شريط الرأس (Header) -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-md mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3 space-x-reverse">
+                <div class="w-11 h-11 bg-amber-500 rounded-full flex items-center justify-center text-slate-950 font-bold text-xl shadow">
                     ✂️
                 </div>
                 <div>
-                    <h1 id="salonName" class="text-base font-bold text-brand-light leading-snug">صالون الحلاقة الراقي</h1>
-                    <p class="text-xs text-brand-muted">احجز موعدك بسهولة وسرعة</p>
+                    <h1 class="text-lg font-bold tracking-wide">محل صلاح العبدالله للحلاقة</h1>
+                    <p class="text-xs text-amber-400 font-medium">احجز موعدك بكل سهولة وبدون انتظار</p>
                 </div>
             </div>
-            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-500/10 text-green-400 border border-green-500/20">
-                مفتوح للحجز
-            </span>
+            <div class="text-xs bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-full text-slate-300">
+                متاح الآن
+            </div>
         </div>
     </header>
 
-    <main class="max-w-md mx-auto w-full px-5 py-6 flex-grow">
+    <!-- المحتوى الرئيسي (Main Content) -->
+    <main class="max-w-md mx-auto w-full px-4 py-6 flex-grow">
 
-        <div id="bookingSection" class="space-y-6">
-
-            <div class="bg-brand-surface p-5 rounded-2xl border border-slate-700/50 shadow-lg">
-                <div class="flex items-center justify-between mb-3">
-                    <label for="bookingDate" class="text-sm font-semibold flex items-center gap-2">
-                        <span class="flex items-center justify-center w-5 h-5 rounded-full bg-brand-gold text-brand-dark font-bold text-xs">١</span>
-                        اختر يوم الحجز
+        <!-- بطاقة الحجز الرئيسية -->
+        <section id="booking-section" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-6">
+            
+            <form id="booking-form" class="space-y-6">
+                <!-- الخطوة 1: اختيار التاريخ -->
+                <div>
+                    <label for="booking-date" class="block text-sm font-bold text-slate-900 mb-2">
+                        1. اختر يوم الحجز 📅
                     </label>
-                    <span id="selectedDateDisplay" class="text-xs text-brand-gold font-semibold">اليوم</span>
+                    <input 
+                        type="date" 
+                        id="booking-date" 
+                        name="booking-date" 
+                        required
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-base font-semibold text-slate-800 bg-slate-50"
+                    >
                 </div>
-                <input
-                    type="date"
-                    id="bookingDate"
-                    class="w-full bg-brand-dark border border-slate-600 rounded-xl px-4 py-3 text-brand-light text-sm focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition duration-200"
-                />
-            </div>
 
-            <div class="bg-brand-surface p-5 rounded-2xl border border-slate-700/50 shadow-lg">
-                <div class="flex items-center justify-between mb-3">
-                    <label class="text-sm font-semibold flex items-center gap-2">
-                        <span class="flex items-center justify-center w-5 h-5 rounded-full bg-brand-gold text-brand-dark font-bold text-xs">٢</span>
-                        اختر الوقت المناسب (30 دقيقة)
+                <!-- الخطوة 2: اختيار الوقت المناسب -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="block text-sm font-bold text-slate-900">
+                            2. اختر الوقت المناسب ⏰
+                        </label>
+                        <span class="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                            30 دقيقة للموعد
+                        </span>
+                    </div>
+
+                    <!-- شارة الوقت المحدد -->
+                    <div id="selected-time-display" class="hidden mb-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
+                        <span class="text-xs text-emerald-700 font-bold">الوقت الذي اخترته:</span>
+                        <span id="selected-time-text" class="text-base font-extrabold text-emerald-900 mr-1"></span>
+                    </div>
+
+                    <!-- شبكة أوقات الحجز -->
+                    <div id="slots-container" class="grid grid-cols-4 gap-2">
+                        <!-- يتم ملء المواعيد تلقائياً بالـ JavaScript -->
+                    </div>
+
+                    <!-- تنبيه في حال عدم توفر مواعيد -->
+                    <p id="no-slots-alert" class="hidden text-sm text-center text-red-600 bg-red-50 p-3 rounded-xl border border-red-200 mt-2">
+                        عذراً، جميع أوقات هذا اليوم محجوزة بالكامل. يرجى اختيار يوم آخر.
+                    </p>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- الخطوة 3: بيانات العميل -->
+                <div class="space-y-4">
+                    <label class="block text-sm font-bold text-slate-900">
+                        3. بيانات التواصل الخاصة بك 👤
                     </label>
-                    <span id="selectedSlotBadge" class="text-xs bg-slate-700 px-2 py-0.5 rounded text-slate-300">لم يتم الاختيار</span>
+
+                    <div>
+                        <input 
+                            type="text" 
+                            id="client-name" 
+                            name="client-name" 
+                            required 
+                            placeholder="الاسم الكريم *" 
+                            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-sm bg-slate-50"
+                        >
+                    </div>
+
+                    <div>
+                        <input 
+                            type="tel" 
+                            id="client-phone" 
+                            name="client-phone" 
+                            required 
+                            placeholder="رقم الهاتف (واتساب) *" 
+                            dir="ltr"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-sm text-right bg-slate-50"
+                        >
+                    </div>
+
+                    <div>
+                        <textarea 
+                            id="client-notes" 
+                            name="client-notes" 
+                            rows="2" 
+                            placeholder="ملاحظة خاصة (اختياري - مثل: حلاقة شعر ولحية)" 
+                            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-sm bg-slate-50 resize-none"
+                        ></textarea>
+                    </div>
                 </div>
 
-                <div id="slotsLoader" class="py-8 flex flex-col items-center justify-center space-y-2 hidden">
-                    <div class="w-7 h-7 border-4 border-brand-gold border-t-transparent rounded-full animate-spin"></div>
-                    <span class="text-xs text-brand-muted">جاري تحميل الأوقات المتاحة...</span>
-                </div>
+                <!-- زر تأكيد الحجز -->
+                <button 
+                    type="submit" 
+                    id="submit-btn" 
+                    class="w-full bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold py-3.5 px-4 rounded-xl shadow-md transition duration-150 flex items-center justify-center space-x-2 space-x-reverse text-base cursor-pointer"
+                >
+                    <span id="submit-spinner" class="hidden animate-spin h-5 w-5 border-2 border-amber-400 border-t-transparent rounded-full ml-2"></span>
+                    <span id="submit-text">تأكيد طلب الحجز</span>
+                </button>
+            </form>
+        </section>
 
-                <div id="slotsGrid" class="grid grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
-                </div>
+        <!-- بطاقة نجاح الحجز (مخفية وتظهر بعد الحجز) -->
+        <section id="success-section" class="hidden bg-white rounded-2xl shadow-sm border border-emerald-100 p-6 text-center space-y-5">
+            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl">
+                ✓
             </div>
-
-            <div class="bg-brand-surface p-5 rounded-2xl border border-slate-700/50 shadow-lg space-y-4">
-                <label class="text-sm font-semibold flex items-center gap-2">
-                    <span class="flex items-center justify-center w-5 h-5 rounded-full bg-brand-gold text-brand-dark font-bold text-xs">٣</span>
-                    بياناتك الشخصية
-                </label>
-
-                <div>
-                    <label for="clientName" class="block text-xs font-semibold text-brand-muted mb-1.5">الاسم الكريم *</label>
-                    <input
-                        type="text"
-                        id="clientName"
-                        placeholder="مثال: أحمد عبد الله"
-                        dir="rtl"
-                        class="w-full bg-brand-dark border border-slate-600 rounded-xl px-4 py-3 text-brand-light text-sm focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition duration-200"
-                    />
-                </div>
-
-                <div>
-                    <label for="clientPhone" class="block text-xs font-semibold text-brand-muted mb-1.5">رقم الجوال *</label>
-                    <input
-                        type="tel"
-                        id="clientPhone"
-                        placeholder="مثال: 05xxxxxxxx"
-                        dir="ltr"
-                        class="w-full bg-brand-dark border border-slate-600 rounded-xl px-4 py-3 text-brand-light text-sm text-right focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition duration-200"
-                    />
-                </div>
-
-                <div>
-                    <label for="clientNotes" class="block text-xs font-semibold text-brand-muted mb-1.5">ملاحظات إضافية (اختياري)</label>
-                    <textarea
-                        id="clientNotes"
-                        rows="2"
-                        placeholder="أي تفاصيل ترغب بإبلاغ الحلاق بها..."
-                        class="w-full bg-brand-dark border border-slate-600 rounded-xl px-4 py-2.5 text-brand-light text-sm focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition duration-200 resize-none"
-                    ></textarea>
-                </div>
-            </div>
-
-            <div id="errorBanner" class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs leading-relaxed hidden">
-            </div>
-
-            <button
-                type="button"
-                id="submitBookingBtn"
-                class="w-full py-4 px-6 bg-gradient-to-r from-amber-500 to-brand-gold hover:from-amber-600 hover:to-yellow-500 text-brand-dark font-extrabold text-base rounded-2xl shadow-xl transition-all duration-300 transform active:scale-95 disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2"
-            >
-                <span>تأكيد طلب الحجز</span>
-                <span id="submitSpinner" class="w-4 h-4 border-2 border-brand-dark border-t-transparent rounded-full animate-spin hidden"></span>
-            </button>
-        </div>
-
-        <div id="successSection" class="bg-brand-surface p-6 rounded-3xl border border-slate-700/60 shadow-2xl text-center space-y-5 hidden">
-            <div class="w-16 h-16 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-full flex items-center justify-center mx-auto text-3xl">
-                ⏳
-            </div>
-
+            
             <div class="space-y-1">
-                <h2 class="text-xl font-bold text-brand-light">تم إرسال طلبك بنجاح!</h2>
-                <p class="text-xs text-brand-muted">الطلب الآن <span class="text-amber-400 font-bold">قيد المراجعة</span> من قِبل الحلاق</p>
+                <h2 class="text-xl font-bold text-slate-900">تم استلام طلب حجزك بنجاح!</h2>
+                <p class="text-sm text-slate-600">طلبك الآن بانتظار التأكيد من محل صلاح العبدالله للحلاقة.</p>
             </div>
 
-            <div class="bg-brand-dark/70 rounded-2xl p-4 text-right space-y-2 border border-slate-700/40 text-xs">
-                <div class="flex justify-between pb-2 border-b border-slate-700/40">
-                    <span class="text-brand-muted">رقم الحجز:</span>
-                    <span id="successAppointmentId" class="font-mono text-brand-gold font-bold">-</span>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-right space-y-2.5">
+                <div class="flex justify-between border-b border-slate-200/60 pb-2">
+                    <span class="text-slate-500">التاريخ:</span>
+                    <span id="summary-date" class="font-bold text-slate-800"></span>
                 </div>
-                <div class="flex justify-between pb-2 border-b border-slate-700/40">
-                    <span class="text-brand-muted">صاحب الحجز:</span>
-                    <span id="successClientName" class="font-bold text-brand-light">-</span>
+                <div class="flex justify-between border-b border-slate-200/60 pb-2">
+                    <span class="text-slate-500">الوقت:</span>
+                    <span id="summary-time" class="font-bold text-slate-800"></span>
                 </div>
-                <div class="flex justify-between pb-2 border-b border-slate-700/40">
-                    <span class="text-brand-muted">تاريخ الحجز:</span>
-                    <span id="successDate" class="font-bold text-brand-light">-</span>
+                <div class="flex justify-between border-b border-slate-200/60 pb-2">
+                    <span class="text-slate-500">الاسم:</span>
+                    <span id="summary-name" class="font-bold text-slate-800"></span>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-brand-muted">التوقيت:</span>
-                    <span id="successTime" class="font-bold text-brand-gold">-</span>
+                <div class="flex justify-between border-b border-slate-200/60 pb-2">
+                    <span class="text-slate-500">رقم الهاتف:</span>
+                    <span id="summary-phone" class="font-bold text-slate-800" dir="ltr"></span>
+                </div>
+                <div class="flex justify-between pt-1 text-xs">
+                    <span class="text-slate-400">رقم المرجع:</span>
+                    <span id="summary-ref" class="font-mono text-slate-500"></span>
                 </div>
             </div>
 
-            <p class="text-xs text-slate-400 leading-relaxed px-2">
-                سيقوم الحلاق بمراجعة موعدك وتأكيده خلال وقت قصير. يُرجى الاحتفاظ برقم الحجز للرجوع إليه.
-            </p>
-
-            <button
-                type="button"
-                id="newBookingBtn"
-                class="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs rounded-xl transition duration-200"
+            <button 
+                id="reset-btn" 
+                type="button" 
+                class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 px-4 rounded-xl transition text-sm cursor-pointer"
             >
                 حجز موعد جديد
             </button>
-        </div>
+        </section>
 
     </main>
 
-    <footer class="max-w-md mx-auto w-full px-5 py-4 text-center text-xs text-slate-500 border-t border-slate-800/60">
-        جميع الحقوق محفوظة © <span id="currentYear"></span> صالون الحلاقة
+    <!-- شريط التذييل (Footer) -->
+    <footer class="bg-slate-900 text-slate-400 text-center py-4 text-xs border-t border-slate-800">
+        <p>© 2025 محل صلاح العبدالله للحلاقة. جميع الحقوق محفوظة.</p>
     </footer>
 
-    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-
-    <script src="app.js"></script>
+    <!-- ملف الجافاسكريبت الرئيسي -->
+    <script type="module" src="app.js"></script>
 </body>
 </html>
