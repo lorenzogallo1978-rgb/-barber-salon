@@ -1,4 +1,4 @@
-package com.barber.salon.presentation.booking
+package com.barber.salon.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,142 +7,119 @@ import com.barber.salon.domain.model.AppointmentStatus
 import com.barber.salon.domain.model.SalonSettings
 import com.barber.salon.domain.repository.AppointmentRepository
 import com.barber.salon.domain.repository.SalonSettingsRepository
+import com.barber.salon.domain.usecase.BlockSlotUseCase
+import com.barber.salon.domain.usecase.CancelAppointmentUseCase
+import com.barber.salon.domain.usecase.ConfirmAppointmentUseCase
+import com.barber.salon.domain.usecase.GenerateAvailableSlotsUseCase
+import com.barber.salon.domain.usecase.RejectAppointmentUseCase
+import com.barber.salon.domain.usecase.RequestBookingUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 class BookingViewModel(
-    private val appointmentRepository: AppointmentRepository,
-    private val salonSettingsRepository: SalonSettingsRepository
+    val appointmentRepository: AppointmentRepository,
+    val salonSettingsRepository: SalonSettingsRepository,
+    val generateAvailableSlotsUseCase: GenerateAvailableSlotsUseCase? = null,
+    val requestBookingUseCase: RequestBookingUseCase? = null,
+    val confirmAppointmentUseCase: ConfirmAppointmentUseCase? = null,
+    val rejectAppointmentUseCase: RejectAppointmentUseCase? = null,
+    val cancelAppointmentUseCase: CancelAppointmentUseCase? = null,
+    val blockSlotUseCase: BlockSlotUseCase? = null
 ) : ViewModel() {
 
-    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+    // مُنشئ إضافي لدعم أسماء البارامترات البديلة
+    constructor(
+        appointmentRepository: AppointmentRepository,
+        settingsRepository: SalonSettingsRepository,
+        generateSlotsUseCase: GenerateAvailableSlotsUseCase,
+        requestBookingUseCase: RequestBookingUseCase,
+        confirmAppointmentUseCase: ConfirmAppointmentUseCase,
+        rejectAppointmentUseCase: RejectAppointmentUseCase,
+        cancelAppointmentUseCase: CancelAppointmentUseCase,
+        blockSlotUseCase: BlockSlotUseCase
+    ) : this(
+        appointmentRepository = appointmentRepository,
+        salonSettingsRepository = settingsRepository,
+        generateAvailableSlotsUseCase = generateSlotsUseCase,
+        requestBookingUseCase = requestBookingUseCase,
+        confirmAppointmentUseCase = confirmAppointmentUseCase,
+        rejectAppointmentUseCase = rejectAppointmentUseCase,
+        cancelAppointmentUseCase = cancelAppointmentUseCase,
+        blockSlotUseCase = blockSlotUseCase
+    )
 
-    private val _uiState = MutableStateFlow(BookingUiState())
-    val uiState: StateFlow<BookingUiState> = _uiState.asStateFlow()
+    private val _availableSlots = MutableStateFlow<List<String>>(emptyList())
+    val availableSlots: StateFlow<List<String>> = _availableSlots.asStateFlow()
+
+    private val _settings = MutableStateFlow(SalonSettings())
+    val settings: StateFlow<SalonSettings> = _settings.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     init {
-        loadSalonName()
-        onDateSelected(LocalDate.now())
+        loadSettings()
     }
 
-    private fun loadSalonName() {
+    private fun loadSettings() {
         viewModelScope.launch {
+            salonSettingsRepository.getSalonSettings()
+                .catch { e -> _errorMessage.value = e.message }
+                .collect { s -> _settings.value = s }
+        }
+    }
+
+    fun loadAvailableSlots(date: LocalDate) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
             try {
-                val settings = salonSettingsRepository.getSettingsOnce()
-                _uiState.update { it.copy(salonName = settings.salonName) }
+                val slots = generateAvailableSlotsUseCase?.invoke(date) ?: emptyList()
+                _availableSlots.value = slots
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "تعذر تحميل إعدادات الصالون") }
+                _errorMessage.value = e.message ?: "حدث خطأ أثناء تحميل الفترات المتاحة"
+            } finally {
+                _isLoading.value = false
             }
         }
     }
 
-    fun onDateSelected(date: LocalDate) {
-        _uiState.update {
-            it.copy(
-                selectedDate = date,
-                isLoading = true,
-                errorMessage = null,
-                successMessage = null,
-                isBookingSuccess = false
+    fun requestBooking(
+        clientName: String,
+        clientPhone: String,
+        date: String,
+        timeSlot: String,
+        notes: String?,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val appointment = Appointment(
+                clientName = clientName,
+                clientPhone = clientPhone,
+                date = date,
+                timeSlot = timeSlot,
+                status = AppointmentStatus.PENDING,
+                notes = notes
+            )
+            val result = requestBookingUseCase?.invoke(appointment)
+                ?: appointmentRepository.createAppointment(appointment)
+
+            _isLoading.value = false
+            result.fold(
+                onSuccess = { appointmentId -> onSuccess(appointmentId) },
+                onFailure = { error -> onError(error.message ?: "فشل تقديم طلب الحجز") }
             )
         }
-        viewModelScope.launch {
-            try {
-                val settings = salonSettingsRepository.getSettingsOnce()
-                val dateString = date.format(dateFormatter)
-
-                val isHoliday = settings.holidays.contains(dateString)
-                val isWorkingDay = settings.workingDays.isEmpty() ||
-                    settings.workingDays.contains(date.dayOfWeek.value)
-
-                if (isHoliday || !isWorkingDay) {
-                    _uiState.update { it.copy(isLoading = false, availableSlots = emptyList()) }
-                    return@launch
-                }
-
-                val takenSlots = appointmentRepository
-                    .getAppointmentsForDate(dateString)
-                    .first()
-                    .filter { appointment ->
-                        appointment.status == AppointmentStatus.PENDING ||
-                            appointment.status == AppointmentStatus.CONFIRMED ||
-                            appointment.status == AppointmentStatus.BLOCKED
-                    }
-                    .map { it.timeSlot }
-                    .toSet()
-
-                val allSlots = generateSlots(settings)
-                val filteredByTime = if (date.isEqual(LocalDate.now())) {
-                    val now = LocalTime.now()
-                    allSlots.filter { slot ->
-                        LocalTime.parse(slot, timeFormatter).isAfter(now)
-                    }
-                } else {
-                    allSlots
-                }
-
-                val availableSlots = filteredByTime.filter { it !in takenSlots }
-                _uiState.update { it.copy(isLoading = false, availableSlots = availableSlots) }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "تعذر تحميل المواعيد المتاحة")
-                }
-            }
-        }
-    }
-
-    private fun generateSlots(settings: SalonSettings): List<String> {
-        val openTime = LocalTime.parse(settings.openTime, timeFormatter)
-        val closeTime = LocalTime.parse(settings.closeTime, timeFormatter)
-        val stepMinutes = settings.slotDurationMinutes.toLong().coerceAtLeast(1)
-        val slots = mutableListOf<String>()
-        var currentTime = openTime
-        while (currentTime.isBefore(closeTime)) {
-            slots.add(currentTime.format(timeFormatter))
-            currentTime = currentTime.plusMinutes(stepMinutes)
-        }
-        return slots
-    }
-
-    fun submitBooking(clientName: String, clientPhone: String, timeSlot: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBookingSubmitting = true, errorMessage = null) }
-            val result = appointmentRepository.createAppointment(
-                Appointment(
-                    clientName = clientName.trim(),
-                    clientPhone = clientPhone.trim(),
-                    date = _uiState.value.selectedDate.format(dateFormatter),
-                    timeSlot = timeSlot,
-                    status = AppointmentStatus.PENDING
-                )
-            )
-            _uiState.update { current ->
-                if (result.isSuccess) {
-                    current.copy(
-                        isBookingSubmitting = false,
-                        isBookingSuccess = true,
-                        successMessage = "تم استلام طلب الحجز بنجاح، وهو الآن بانتظار تأكيد صاحب الصالون",
-                        availableSlots = current.availableSlots - timeSlot
-                    )
-                } else {
-                    current.copy(
-                        isBookingSubmitting = false,
-                        errorMessage = result.exceptionOrNull()?.message ?: "تعذر إنشاء طلب الحجز"
-                    )
-                }
-            }
-        }
-    }
-
-    fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, successMessage = null) }
     }
 }
