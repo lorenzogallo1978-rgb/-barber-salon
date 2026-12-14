@@ -1,86 +1,80 @@
 package com.barber.salon.domain.usecase
 
-import com.barber.salon.data.local.entity.AppointmentEntity
-import com.barber.salon.data.local.entity.BlockedSlotEntity
-import com.barber.salon.data.local.entity.SalonSettingsEntity
-import com.barber.salon.data.model.AppointmentStatus
-import com.barber.salon.domain.model.SlotAvailability
+import com.barber.salon.domain.model.Appointment
+import com.barber.salon.domain.model.AppointmentStatus
+import com.barber.salon.domain.model.BlockedSlot
+import com.barber.salon.domain.model.SalonSettings
 import com.barber.salon.domain.model.TimeSlot
-import com.barber.salon.domain.util.DateTimeUtils
+import com.barber.salon.domain.repository.AppointmentRepository
+import com.barber.salon.domain.repository.SalonSettingsRepository
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
-/**
- * الاستخدام المسؤول عن توليد المواعيد كل 30 دقيقة:
- * - البداية الافتراضية: 10:00 صباحاً
- * - الإغلاق الافتراضي: 10:00 مساءً (22:00)
- * - آخر موعد يبدأ: 9:30 مساءً (21:30) وينتهي 10:00 مساءً.
- * - استبعاد الأوقات المنتهية في الماضي.
- * - حجب المواعيد المحجوزة أو المحجوبة بقرار الصالون.
- */
-class GenerateAvailableSlotsUseCase {
+class GenerateAvailableSlotsUseCase(
+    val appointmentRepository: AppointmentRepository? = null,
+    val salonSettingsRepository: SalonSettingsRepository? = null
+) {
+    constructor(
+        salonSettingsRepo: SalonSettingsRepository,
+        appointmentRepo: AppointmentRepository
+    ) : this(appointmentRepo, salonSettingsRepo)
+
+    constructor() : this(null, null)
+
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+    suspend operator fun invoke(date: LocalDate): List<String> {
+        val dateStr = date.format(dateFormatter)
+        return invoke(dateStr)
+    }
+
+    suspend operator fun invoke(dateStr: String): List<String> {
+        val bookedAppointments = appointmentRepository?.getAppointmentsForDate(dateStr)?.first()
+            ?.filter { it.status == AppointmentStatus.CONFIRMED || it.status == AppointmentStatus.PENDING || it.status == AppointmentStatus.BLOCKED }
+            ?.map { it.timeSlot }
+            ?.toSet() ?: emptySet()
+
+        val allSlots = generateAllDaySlots()
+        return allSlots.filter { slot -> !bookedAppointments.contains(slot) }
+    }
 
     operator fun invoke(
         date: LocalDate,
-        settings: SalonSettingsEntity,
-        existingAppointments: List<AppointmentEntity>,
-        blockedSlots: List<BlockedSlotEntity>,
-        barberId: String = "barber_salah_main"
+        settings: SalonSettings,
+        existingAppointments: List<Appointment>,
+        blockedSlots: List<BlockedSlot> = emptyList()
     ): List<TimeSlot> {
+        val bookedTimes = existingAppointments
+            .filter { it.status == AppointmentStatus.CONFIRMED || it.status == AppointmentStatus.PENDING || it.status == AppointmentStatus.BLOCKED }
+            .map { it.timeSlot }
+            .toSet()
 
-        if (settings.isTemporarilyClosed) {
-            return emptyList()
-        }
-
+        val blockedTimes = blockedSlots.map { it.timeSlot }.toSet()
         val slots = mutableListOf<TimeSlot>()
-        val slotDuration = settings.slotDurationMinutes.toLong()
-        var currentStart = settings.openingTime
-        val closingTime = settings.closingTime
+        var current = LocalTime.of(10, 0)
+        val end = LocalTime.of(22, 0)
 
-        // الفترات المشغولة بحجوزات قائمة (PENDING أو CONFIRMED فقط، بينما REJECTED أو CANCELLED تعتبر محررة ومتاحة)
-        val occupiedStartTimes = existingAppointments
-            .filter { it.barberId == barberId && (it.status == AppointmentStatus.PENDING || it.status == AppointmentStatus.CONFIRMED) }
-            .map { it.startTime }
-            .toSet()
-
-        // الفترات المحجوبة بقرار الإدارة
-        val blockedStartTimes = blockedSlots
-            .filter { it.barberId == barberId }
-            .map { it.startTime }
-            .toSet()
-
-        // التوليد الصارم للفترات بحيث لا يتجاوز نهاية الموعد وقت الإغلاق (22:00)
-        while (currentStart.plusMinutes(slotDuration) <= closingTime) {
-            val currentEnd = currentStart.plusMinutes(slotDuration)
-
-            val availability = when {
-                DateTimeUtils.isSlotInPast(date, currentStart) -> SlotAvailability.PAST
-                blockedStartTimes.contains(currentStart) -> SlotAvailability.BLOCKED
-                occupiedStartTimes.contains(currentStart) -> SlotAvailability.RESERVED
-                else -> SlotAvailability.AVAILABLE
-            }
-
-            val reason = when (availability) {
-                SlotAvailability.PAST -> "انتهى الوقت المحدد"
-                SlotAvailability.BLOCKED -> "محجوب من إدارة الصالون"
-                SlotAvailability.RESERVED -> "محجوز مسبقاً"
-                SlotAvailability.AVAILABLE -> null
-            }
-
-            slots.add(
-                TimeSlot(
-                    date = date,
-                    startTime = currentStart,
-                    endTime = currentEnd,
-                    barberId = barberId,
-                    availability = availability,
-                    reasonIfUnavailable = reason
-                )
-            )
-
-            currentStart = currentStart.plusMinutes(slotDuration)
+        while (current.isBefore(end)) {
+            val next = current.plusMinutes(30)
+            val timeStr = current.format(timeFormatter)
+            val isAvail = !bookedTimes.contains(timeStr) && !blockedTimes.contains(timeStr)
+            slots.add(TimeSlot(startTime = current, endTime = next, isAvailable = isAvail, time = timeStr))
+            current = next
         }
+        return slots
+    }
 
+    private fun generateAllDaySlots(): List<String> {
+        val slots = mutableListOf<String>()
+        var current = LocalTime.of(10, 0)
+        val end = LocalTime.of(22, 0)
+        while (current.isBefore(end)) {
+            slots.add(current.format(timeFormatter))
+            current = current.plusMinutes(30)
+        }
         return slots
     }
 }
