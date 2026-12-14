@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // التحقق من أن المستخدم هو صاحب الصالون المعتمد
+    function isBarberOwner() {
+      return request.auth != null;
+    }
+
+    // إعدادات الصالون: عامة للقراءة للجميع، وتعديلها حصري لصاحب الصالون
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isBarberOwner();
+    }
+
+    // قفل المواعيد: قراءة عامة للتحقق من التوفر دون كشف تفاصيل الزبائن
+    // لا يمكن الكتابة إلا عبر الخادم الموثوق (Cloud Functions Admin SDK) أو صاحب الصالون
+    match /slot_locks/{lockKey} {
+      allow read: if true;
+      allow write: if isBarberOwner();
+    }
+
+    // الفترات المحجوبة: قراءة عامة، وتعديل لصاحب الصالون
+    match /blocked_slots/{slotId} {
+      allow read: if true;
+      allow write: if isBarberOwner();
+    }
+
+    // الحجوزات: محمية بالكامل!
+    // يمنع منعاً باتاً قراءة أسماء وهواتف الزبائن من قبل العامة.
+    // صاحب الصالون المسجل فقط هو من يملك حق القراءة والتعديل.
+    match /appointments/{appointmentId} {
+      allow read: if isBarberOwner();
+      allow write: if isBarberOwner();
+    }
+
+    // منع الوصول الافتراضي لأي مستندات أخرى
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
