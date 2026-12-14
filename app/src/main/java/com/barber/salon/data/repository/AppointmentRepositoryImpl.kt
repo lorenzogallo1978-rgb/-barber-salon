@@ -1,5 +1,7 @@
 package com.barber.salon.data.repository
 
+import com.barber.salon.data.local.dao.AppointmentDao
+import com.barber.salon.data.local.dao.BlockedSlotDao
 import com.barber.salon.domain.model.Appointment
 import com.barber.salon.domain.model.AppointmentStatus
 import com.barber.salon.domain.repository.AppointmentRepository
@@ -8,9 +10,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
-class AppointmentRepositoryImpl : AppointmentRepository {
+class AppointmentRepositoryImpl(
+    private val appointmentDao: AppointmentDao? = null,
+    private val blockedSlotDao: BlockedSlotDao? = null
+) : AppointmentRepository {
 
-    // ذاكرة مؤقتة لضمان عمل التطبيق وبنائه المستقل حتى بدون إعداد Firebase مسبق
     private val appointmentsState = MutableStateFlow<List<Appointment>>(emptyList())
 
     override fun getAppointmentsForDate(date: String): Flow<List<Appointment>> {
