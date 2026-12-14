@@ -1,42 +1,56 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // التحقق من أن المستخدم هو صاحب الصالون المعتمد
-    function isBarberOwner() {
-      return request.auth != null;
-    }
-
-    // إعدادات الصالون: عامة للقراءة للجميع، وتعديلها حصري لصاحب الصالون
-    match /settings/{docId} {
+    // ==========================================
+    // إعدادات الصالون (اسم الصالون للعرض فقط)
+    // قراءة عامة مسموحة، كتابة ممنوعة تماماً
+    // ==========================================
+    match /salon/{settingsId} {
       allow read: if true;
-      allow write: if isBarberOwner();
+      allow write: if false;
     }
 
-    // قفل المواعيد: قراءة عامة للتحقق من التوفر دون كشف تفاصيل الزبائن
-    // لا يمكن الكتابة إلا عبر الخادم الموثوق (Cloud Functions Admin SDK) أو صاحب الصالون
-    match /slot_locks/{lockKey} {
-      allow read: if true;
-      allow write: if isBarberOwner();
-    }
-
-    // الفترات المحجوبة: قراءة عامة، وتعديل لصاحب الصالون
-    match /blocked_slots/{slotId} {
-      allow read: if true;
-      allow write: if isBarberOwner();
-    }
-
-    // الحجوزات: محمية بالكامل!
-    // يمنع منعاً باتاً قراءة أسماء وهواتف الزبائن من قبل العامة.
-    // صاحب الصالون المسجل فقط هو من يملك حق القراءة والتعديل.
+    // ==========================================
+    // المواعيد
+    // ==========================================
     match /appointments/{appointmentId} {
-      allow read: if isBarberOwner();
-      allow write: if isBarberOwner();
+
+      // قراءة عامة: ضرورية لعرض الفترات المحجوزة في صفحة الحجز
+      // ملاحظة صريحة: هذا القسم مؤقت وسيتم تشديده في مرحلة الأمان (المرحلة 6)
+      // بحيث لا يستطيع أحد قراءة بيانات العملاء الشخصية عبر الاستعلام المباشر
+      allow read: if true;
+
+      // إنشاء موعد جديد من صفحة الحجز العامة بشروط تحقق صارمة
+      allow create: if isValidPublicBooking();
+
+      // الزبون العام لا يستطيع التعديل أو الحذف إطلاقاً
+      allow update: if false;
+      allow delete: if false;
     }
 
-    // منع الوصول الافتراضي لأي مستندات أخرى
-    match /{document=**} {
-      allow read, write: if false;
+    // ==========================================
+    // دالة التحقق من صحة بيانات الحجز الوارد
+    // ==========================================
+    function isValidPublicBooking() {
+      return request.resource.data.keys().hasOnly(
+        ['clientName', 'clientPhone', 'date', 'timeSlot', 'status', 'notes', 'createdAt']
+      )
+      && request.resource.data.clientName is string
+      && request.resource.data.clientName.size() >= 2
+      && request.resource.data.clientName.size() <= 60
+      && request.resource.data.clientPhone is string
+      && request.resource.data.clientPhone.size() >= 8
+      && request.resource.data.clientPhone.size() <= 15
+      && request.resource.data.date is string
+      && request.resource.data.date.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$')
+      && request.resource.data.timeSlot is string
+      && request.resource.data.timeSlot.matches('^(1[0-9]|2[0-1]):(00|30)$')
+      && request.resource.data.status == 'PENDING'
+      && (request.resource.data.notes == null
+          || (request.resource.data.notes is string
+              && request.resource.data.notes.size() <= 300));
     }
   }
 }
