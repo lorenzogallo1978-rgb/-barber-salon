@@ -1,48 +1,39 @@
-name: Build Barber Salon App
+name: Build Salah Barber Android App
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ "main" ]
   pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
-  build-apk:
-    name: Build Debug APK
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
+    - name: Checkout Repository
+      uses: actions/checkout@v4
 
-      - name: Set up Java JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: gradle
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+    - name: Grant Execute Permission to Gradlew
+      run: chmod +x gradlew
 
-      - name: Ensure Gradle Wrapper JAR Exists
-        run: |
-          if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-            echo "gradle-wrapper.jar missing! Fetching official Gradle 8.6 wrapper jar..."
-            mkdir -p gradle/wrapper
-            curl -sLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.6.0/gradle/wrapper/gradle-wrapper.jar
-          fi
+    - name: Run Unit Tests
+      run: ./gradlew testDebugUnitTest --no-daemon
 
-      - name: Grant Execute Permission to Gradle Wrapper
-        run: chmod +x ./gradlew
+    - name: Build Debug APK
+      run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Build Debug APK with Gradle
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Upload Debug APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: barber-salon-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+    - name: Upload Barber App APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: Salah-Barber-App
+        path: app/build/outputs/apk/debug/*.apk
+        retention-days: 14
